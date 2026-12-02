@@ -1,7 +1,9 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from langs_card import legible, parse, render
+import random
+
+from langs_card import VARIANTS, legible, parse, render
 
 
 def card(*rows):
@@ -29,13 +31,30 @@ class ParseTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
-    def test_valid_xml_with_one_beat_per_language(self):
+    def test_every_variant_is_valid_with_one_beat_per_language(self):
         langs = [{"name": f"L{i}", "color": "#f34b7d", "pct": 100 / 12} for i in range(12)]
-        svg = render(langs)
-        root = ET.fromstring(svg)
-        ns = "{http://www.w3.org/2000/svg}"
-        self.assertEqual(len(root.findall(f".//{ns}polyline")), 12)
-        self.assertEqual(root.get("height"), "195")
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                root = ET.fromstring(render(langs, variant))
+                ns = "{http://www.w3.org/2000/svg}"
+                beats = [p for p in root.iter(f"{ns}polyline") if "seg" in p.get("class").split()]
+                self.assertEqual(len(beats), 12)
+                self.assertEqual(root.get("height"), "195")
+                self.assertEqual(root.get("data-variant"), variant)
+
+    def test_spike_heights_follow_the_shares_in_every_variant(self):
+        langs = [{"name": "A", "color": "#f34b7d", "pct": 60}, {"name": "B", "color": "#b07219", "pct": 30}]
+        traces = set()
+        for variant in VARIANTS:
+            svg = render(langs, variant, 0.6)
+            traces.add(tuple(p.get("points") for p in ET.fromstring(svg).iter("{http://www.w3.org/2000/svg}polyline")
+                             if "seg" in p.get("class").split()))
+        self.assertEqual(len(traces), 1)
+
+    def test_random_choice_covers_all_variants(self):
+        langs = [{"name": "A", "color": "#f34b7d", "pct": 100}]
+        seen = {ET.fromstring(render(langs, rng=random.Random(s))).get("data-variant") for s in range(60)}
+        self.assertEqual(seen, set(VARIANTS))
 
     def test_escapes_names_and_shortens_long_ones(self):
         svg = render([{"name": "A&B <lang>", "color": "#ffffff", "pct": 60},

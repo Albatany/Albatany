@@ -1,0 +1,41 @@
+# Redraws the GitHub stats card and the heartbeat "Most Used Languages" card
+# with fresh numbers and publishes both to the github-cards branch, which the
+# README reads from. The heartbeat animation is picked at random on every run.
+
+name: github cards
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: github-cards
+  cancel-in-progress: true
+
+jobs:
+  render:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: test the renderers
+        run: python3 -m unittest discover -s scripts
+
+      - name: render stats.svg and langs.svg
+        run: python3 scripts/github_cards.py dist
+
+      - name: push the cards to the github-cards branch
+        uses: crazy-max/ghaction-github-pages@v3.1.0
+        with:
+          target_branch: github-cards
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

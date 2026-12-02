@@ -1,21 +1,18 @@
-"""Render the "Most Used Languages" card as a heartbeat (ECG) trace.
+"""Draw the "Most Used Languages" card as a heartbeat (ECG) trace.
 
-Each beat is one language: the taller the spike, the more code in it.
-The numbers come from the github-stats-extended top-langs card the profile
-already used (it counts private repos too), so only the drawing changes.
-The style matches that service's onedark stats card, which sits next to it.
+Each beat is one language and its spike height is that language's share, so
+the shape always follows the real numbers. Several animations are prepared
+(VARIANTS) and every render picks one, plus a tempo, at random, so the card
+moves differently from one update to the next.
 
-Usage: python3 scripts/langs_card.py dist/langs.svg
+The style matches the github-stats-extended onedark stats card beside it.
+See github_cards.py for where the numbers come from.
 """
 import html
-import os
+import random
 import re
-import sys
-import urllib.parse
-import urllib.request
 from xml.sax.saxutils import escape
 
-SOURCE = "https://github-stats-extended.vercel.app/api/top-langs"
 ROW = re.compile(
     r'<circle[^>]*fill="(#[0-9A-Fa-f]{3,8})"[^>]*/>\s*'
     r"<text[^>]*lang-name[^>]*>\s*(.+?)\s+([\d.]+)%\s*</text>",
@@ -24,8 +21,11 @@ ROW = re.compile(
 COUNT = 12
 W, H = 420, 195          # same height as the stats card, so both scale alike in the README
 X0, X1 = 20, W - 20      # trace area
+SPAN = X1 - X0
 BASE, PEAK = 100, 52     # baseline and highest spike
-BEAT_S = 0.6             # seconds per beat (100 bpm)
+R_AT = 0.45              # where the R spike sits inside a beat
+VARIANTS = ("monitor", "draw", "ripple", "scan", "flow")
+TEMPOS = (0.5, 0.6, 0.75)  # seconds per beat: 120, 100 and 80 bpm
 FONT = "'Segoe UI', Ubuntu, Sans-Serif"
 TITLE, TEXT, BG, BORDER = "#e4bf7a", "#df6d74", "#282c34", "#e4e2e2"   # onedark
 FALLBACK = "#9aa0a6"
@@ -64,7 +64,7 @@ def legible(color, floor=0.18):
 def beat(x, w, height):
     """One PQRST complex starting at x, w wide, with an R spike `height` tall."""
     shape = [(0, 0), (.12, 0), (.16, -3), (.20, -4), (.24, 0), (.34, 0), (.38, 4),
-             (.45, -height), (.52, 8), (.58, 0), (.66, -4), (.72, -6), (.78, -4), (.86, 0), (1, 0)]
+             (R_AT, -height), (.52, 8), (.58, 0), (.66, -4), (.72, -6), (.78, -4), (.86, 0), (1, 0)]
     return [(round(x + fx * w, 2), round(BASE + dy, 2)) for fx, dy in shape]
 
 
@@ -77,27 +77,126 @@ def esc(text):
     return escape(text, {'"': "&quot;"})
 
 
-def render(langs):
+def keyframes(name, stops):
+    """@keyframes from (percent, declarations) pairs; stops at the same percent are merged."""
+    merged = {}
+    for p, decl in stops:
+        key = f"{min(max(p, 0), 100):.3f}"
+        merged[key] = f"{merged[key]}; {decl}" if key in merged else decl
+    body = " ".join(f"{p}% {{ {decl} }}" for p, decl in sorted(merged.items(), key=lambda kv: float(kv[0])))
+    return f"@keyframes {name} {{ {body} }}"
+
+
+def poly(pts, color, cls, extra=""):
+    d = " ".join(f"{x},{y}" for x, y in pts)
+    return f'<polyline class="{cls}" points="{d}" stroke="{color}"{extra}/>'
+
+
+def follow(points, scale=1.0):
+    """Keyframes that walk a dot along the trace at constant horizontal speed."""
+    return [(100 * scale * (x - X0) / SPAN, f"transform: translate({x}px, {y}px)") for x, y in points]
+
+
+CURSOR = '<g class="cursor"><circle r="6" fill="#ffffff" opacity=".18"/><circle r="2.6" fill="#ffffff"/></g>'
+
+
+# Each variant returns (seconds per cycle, css, svg drawn above the trace, extra css for the base trace).
+
+def monitor(segs, points, tempo):
+    """Hospital monitor: a gap sweeps across and a bright dot redraws the line."""
+    t = tempo * len(segs)
+    css = (f".gap {{ animation: sweep {t:.2f}s linear infinite; }} .cursor {{ animation: follow {t:.2f}s linear infinite; }} "
+           f"@keyframes sweep {{ from {{ transform: translateX(0); }} to {{ transform: translateX({SPAN}px); }} }} "
+           + keyframes("follow", follow(points)))
+    fx = (f'<g class="fx" clip-path="url(#screen)"><rect class="gap" x="{X0 + 3}" y="44" width="34" height="72" fill="url(#fadegap)"/>'
+          f"{CURSOR}</g>")
+    return css, fx, ""
+
+
+def draw(segs, points, tempo):
+    """A pen writes the trace beat by beat, holds it, then fades and starts over."""
+    n = len(segs)
+    t = tempo * n + 2.2
+    f = 100 * tempo * n / t
+    css = []
+    for i in range(n):
+        a, b = f * i / n, f * (i + 1) / n
+        css.append(f".s{i} {{ animation: dr{i} {t:.2f}s linear infinite; }} " + keyframes(f"dr{i}", [
+            (0, "stroke-dashoffset: 1.05; opacity: 1"), (a, "stroke-dashoffset: 1.05"), (b, "stroke-dashoffset: 0"),
+            (90, "stroke-dashoffset: 0; opacity: 1"), (100, "stroke-dashoffset: 0; opacity: 0")]))
+    x_end, y_end = points[-1]
+    pen = follow(points, f / 100) + [(f + .5, f"transform: translate({x_end}px, {y_end}px)")]
+    css.append(f".cursor {{ animation: pen {t:.2f}s linear infinite; }} " + keyframes(
+        "pen", pen + [(0, "opacity: 1"), (f, "opacity: 1"), (f + .5, "opacity: 0"), (100, f"opacity: 0; transform: translate({x_end}px, {y_end}px)")]))
+    return " ".join(css), f'<g class="fx">{CURSOR}</g>', ".seg { stroke-dasharray: 1 1.1; }"
+
+
+def ripple(segs, points, tempo):
+    """Each spike fires in turn: it glows and a ring spreads out from its peak."""
+    n = len(segs)
+    t = tempo * (n + .5)
+    span = 100 * .9 * tempo / t
+    css, fx = [], []
+    for i, (pts, color) in enumerate(segs):
+        a = 100 * (i + R_AT) * tempo / t
+        px, py = pts[7]
+        css.append(f".g{i} {{ animation: gl{i} {t:.2f}s ease-out infinite; }} .r{i} {{ animation: rp{i} {t:.2f}s ease-out infinite; }} "
+                   + keyframes(f"gl{i}", [(0, "opacity: 0"), (a - 2, "opacity: 0"), (a, "opacity: .4"), (a + span, "opacity: 0"), (100, "opacity: 0")])
+                   + " " + keyframes(f"rp{i}", [(0, "transform: scale(.2); opacity: 0"), (a, "transform: scale(.2); opacity: 0"),
+                                               (a + .5, "opacity: .95"), (a + span, "transform: scale(1.7); opacity: 0"),
+                                               (100, "transform: scale(1.7); opacity: 0")]))
+        fx.append(poly(pts, color, f"fx glow g{i}"))
+        fx.append(f'<circle class="fx ring r{i}" cx="{px}" cy="{py}" r="9" stroke="{color}" stroke-width="1.6"/>')
+    return " ".join(css), "".join(fx), ""
+
+
+def scan(segs, points, tempo):
+    """A scan line passes over a dim trace and each beat lights up, then fades."""
+    n = len(segs)
+    t = tempo * n + 1.0
+    f = 100 * tempo * n / t
+    css, fx = [], []
+    for i, (pts, color) in enumerate(segs):
+        a = f * (pts[0][0] - X0) / SPAN
+        css.append(f".l{i} {{ animation: lit{i} {t:.2f}s linear infinite; }} " + keyframes(
+            f"lit{i}", [(0, "opacity: 0"), (a, "opacity: 0"), (a + .4, "opacity: 1"), (min(a + 32, 99.5), "opacity: 0"), (100, "opacity: 0")]))
+        fx.append(poly(pts, color, f"fx lit l{i}"))
+    css.append(f".scanline {{ animation: scan {t:.2f}s linear infinite; }} " + keyframes("scan", [
+        (0, "transform: translateX(0); opacity: 1"), (f, f"transform: translateX({SPAN}px); opacity: 1"),
+        (f + 2, "opacity: 0"), (100, f"transform: translateX({SPAN}px); opacity: 0")]))
+    fx.append(f'<g class="fx" clip-path="url(#screen)"><g class="scanline"><rect x="{X0 - 8}" y="44" width="16" height="72" fill="url(#beam)"/>'
+              f'<rect x="{X0 - 1}" y="44" width="2" height="72" fill="#ffffff" opacity=".6"/></g></g>')
+    return " ".join(css), "".join(fx), ".seg { opacity: .28; }"
+
+
+def flow(segs, points, tempo):
+    """Pulses of light stream along a softened trace, like current through a wire."""
+    t = tempo * 1.6
+    css = (f".stream {{ stroke-dasharray: 6 22; stroke-width: 2.4; animation: stream {t:.2f}s linear infinite; }} "
+           "@keyframes stream { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }")
+    fx = "".join(poly(pts, color, "fx stream") for pts, color in segs)
+    return css, fx, ".seg { opacity: .4; }"
+
+
+def render(langs, variant=None, tempo=None, rng=random):
+    variant = variant or rng.choice(VARIANTS)
+    tempo = tempo or rng.choice(TEMPOS)
     n = max(len(langs), 1)
-    bw = (X1 - X0) / n
+    bw = SPAN / n
     best = max((l["pct"] for l in langs), default=1) or 1
-    dur = round(BEAT_S * n, 2)
 
-    segments, points = [], []
-    for i, lang in enumerate(langs):
-        pts = beat(X0 + i * bw, bw, 8 + (BASE - PEAK - 8) * lang["pct"] / best)
+    segs, points = [], []
+    for lang in langs:
+        pts = beat(X0 + len(segs) * bw, bw, 8 + (BASE - PEAK - 8) * lang["pct"] / best)
+        segs.append((pts, legible(lang["color"])))
         points += pts if not points else pts[1:]
-        d = " ".join(f"{x},{y}" for x, y in pts)
-        segments.append(f'<polyline points="{d}" stroke="{legible(lang["color"])}"/>')
     if not langs:
-        points = [(X0, BASE), (X1, BASE)]
-        segments.append(f'<polyline points="{X0},{BASE} {X1},{BASE}" stroke="{FALLBACK}"/>')
+        pts = beat(X0, SPAN, 0)
+        segs, points = [(pts, FALLBACK)], pts
 
-    # The cursor moves at a constant horizontal speed, so keyframes are spaced by x.
-    span = X1 - X0
-    frames = "".join(
-        f"{100 * (x - X0) / span:.3f}% {{ transform: translate({x}px, {y}px); }}" for x, y in points
-    )
+    css, fx, base_css = globals()[variant](segs, points, tempo)
+    length = ' pathLength="1"' if variant == "draw" else ""
+    trace = "".join(poly(pts, color, f"seg s{i}", length) for i, (pts, color) in enumerate(segs))
 
     grid = "".join(f'<path d="M{x} 44V116"/>' for x in range(X0, X1 + 1, 20))
     grid += "".join(f'<path d="M{X0} {y}H{X1}"/>' for y in range(48, 117, 17))
@@ -114,12 +213,12 @@ def render(langs):
             "</g>"
         )
     if not langs:
-        legend.append(f'<text x="25" y="140" class="lang">No languages yet</text>')
+        legend.append('<text x="25" y="140" class="lang">No languages yet</text>')
 
     summary = ", ".join(f'{l["name"]} {l["pct"]:.1f}%' for l in langs) or "none yet"
-    r_at = 0.45  # where the R spike sits inside a beat, for the heart pulse
+    peak = 100 * R_AT
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" fill="none" role="img" aria-labelledby="t">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" fill="none" role="img" aria-labelledby="t" data-variant="{variant}">
 <title id="t">Most used languages: {esc(summary)}</title>
 <style>
   .header {{ font: 600 18px {FONT}; fill: {TITLE}; animation: fade .8s ease-in-out forwards; }}
@@ -128,16 +227,17 @@ def render(langs):
   .pct {{ opacity: .75; font-variant-numeric: tabular-nums; }}
   .stagger {{ opacity: 0; animation: fade .3s ease-in-out forwards; }}
   .grid path {{ stroke: {TITLE}; stroke-opacity: .07; }}
-  .trace polyline {{ fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }}
-  .gap {{ animation: sweep {dur}s linear infinite; }}
-  .cursor {{ animation: follow {dur}s linear infinite; }}
-  .heart {{ transform-box: fill-box; transform-origin: center; animation: pulse {BEAT_S}s ease-out infinite; }}
+  polyline {{ fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }}
+  .glow {{ stroke-width: 6; opacity: 0; }}
+  .ring, .lit {{ opacity: 0; }}
+  .ring {{ fill: none; transform-box: fill-box; transform-origin: center; }}
+  {base_css}
+  .heart {{ transform-box: fill-box; transform-origin: center; animation: pulse {tempo}s ease-out infinite; }}
   @keyframes fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
-  @keyframes sweep {{ from {{ transform: translateX(0); }} to {{ transform: translateX({span}px); }} }}
-  @keyframes follow {{ {frames} }}
-  @keyframes pulse {{ 0%, {r_at * 100 - 8:.0f}% {{ transform: scale(1); }} {r_at * 100:.0f}% {{ transform: scale(1.22); }} {r_at * 100 + 25:.0f}%, 100% {{ transform: scale(1); }} }}
+  @keyframes pulse {{ 0%, {peak - 8:.0f}% {{ transform: scale(1); }} {peak:.0f}% {{ transform: scale(1.22); }} {peak + 25:.0f}%, 100% {{ transform: scale(1); }} }}
+  {css}
   @media (prefers-reduced-motion: reduce) {{
-    .gap, .cursor {{ display: none; }}
+    .fx {{ display: none; }}
     * {{ animation: none !important; opacity: 1 !important; }}
   }}
 </style>
@@ -145,39 +245,17 @@ def render(langs):
   <linearGradient id="fadegap" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="{BG}"/><stop offset=".45" stop-color="{BG}"/><stop offset="1" stop-color="{BG}" stop-opacity="0"/>
   </linearGradient>
-  <clipPath id="screen"><rect x="{X0 - 4}" y="40" width="{span + 8}" height="80"/></clipPath>
+  <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="screen"><rect x="{X0 - 4}" y="40" width="{SPAN + 8}" height="80"/></clipPath>
 </defs>
 <rect x=".5" y=".5" rx="4.5" width="{W - 1}" height="{H - 1}" fill="{BG}" stroke="{BORDER}"/>
 <text x="25" y="35" class="header">Most Used Languages</text>
 <g transform="translate({W - 41} 21)"><path class="heart" d="M8 14.5S1 10.2 1 5.4A3.7 3.7 0 0 1 8 3.6a3.7 3.7 0 0 1 7 1.8c0 4.8-7 9.1-7 9.1z" fill="{TEXT}"/></g>
 <g class="grid">{grid}</g>
-<g class="trace">{"".join(segments)}</g>
-<g clip-path="url(#screen)">
-  <rect class="gap" x="{X0 + 3}" y="44" width="34" height="72" fill="url(#fadegap)"/>
-  <g class="cursor"><circle r="6" fill="#ffffff" opacity=".18"/><circle r="2.6" fill="#ffffff"/></g>
-</g>
+<g class="trace">{trace}</g>
+{fx}
 {"".join(legend)}
 </svg>
 """
-
-
-def fetch(user, count=COUNT):
-    query = urllib.parse.urlencode({"username": user, "layout": "compact", "langs_count": count, "theme": "onedark"})
-    req = urllib.request.Request(f"{SOURCE}?{query}", headers={"User-Agent": "github-profile-langs-card"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8")
-
-
-def main():
-    user = os.environ.get("GITHUB_USER") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "Albatany"
-    out = sys.argv[1] if len(sys.argv) > 1 else "dist/langs.svg"
-
-    langs = parse(fetch(user))
-    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(render(langs))
-    print(f"wrote {out}: " + ", ".join(f'{l["name"]} {l["pct"]:.1f}%' for l in langs))
-
-
-if __name__ == "__main__":
-    main()

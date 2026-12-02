@@ -1,10 +1,15 @@
 """Render a macOS-style "Music" card (SVG) from a Last.fm profile.
 
+The top of the card spotlights a random artist from the listener's all-time
+library (Last.fm now needs a paid Pro account for recent tracks), and the
+bottom lists the five most played artists of all time.
+
 Usage: LASTFM_API_KEY=... python3 scripts/music_card.py dist/music.svg
 """
 import base64
 import json
 import os
+import random
 import sys
 import time
 import urllib.error
@@ -15,36 +20,42 @@ from xml.sax.saxutils import escape
 API = "https://ws.audioscrobbler.com/2.0/"
 UA = {"User-Agent": "github-profile-music-card"}
 PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f"  # Last.fm's grey star image
+POOL = 50  # how many all-time artists the spotlight picks from
 UI = "-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif"
 W = 680
 
 
-def parse(recent, top, info):
-    for payload in (recent, top, info):
+class LastfmError(Exception):
+    pass
+
+
+def parse(top, info=None):
+    for payload in (top, info or {}):
         if "error" in payload:
             raise ValueError(f"Last.fm error {payload['error']}: {payload.get('message', '')}")
 
-    tracks = recent.get("recenttracks", {}).get("track", [])
-    tracks = [tracks] if isinstance(tracks, dict) else tracks
-    track = None
-    if tracks:
-        t = tracks[0]
-        images = {i.get("size"): i.get("#text", "") for i in t.get("image", [])}
-        cover = images.get("extralarge") or images.get("large") or ""
-        track = {
-            "name": t.get("name", ""),
-            "artist": t.get("artist", {}).get("#text", ""),
-            "now_playing": t.get("@attr", {}).get("nowplaying") == "true",
-            "cover_url": cover if cover and PLACEHOLDER not in cover else None,
-        }
-
     artists = top.get("topartists", {}).get("artist", [])
     artists = [artists] if isinstance(artists, dict) else artists
-    return {
-        "track": track,
-        "top": [{"name": a["name"], "plays": int(a["playcount"])} for a in artists[:5]],
-        "scrobbles": int(info.get("user", {}).get("playcount", 0)),
-    }
+    ranked = [{"name": a["name"], "plays": int(a["playcount"]), "rank": i + 1} for i, a in enumerate(artists)]
+    scrobbles = (info or {}).get("user", {}).get("playcount")
+    return {"top": ranked[:5], "pool": ranked, "scrobbles": int(scrobbles) if scrobbles is not None else None}
+
+
+def pick(data, rng=random):
+    """A random artist from the library, skipping the five already listed below it."""
+    pool = data["pool"][len(data["top"]):] or data["pool"]
+    return rng.choice(pool) if pool else None
+
+
+def album_cover(albums):
+    """First real cover among an artist's top albums, or None."""
+    items = albums.get("topalbums", {}).get("album", [])
+    for album in [items] if isinstance(items, dict) else items:
+        images = {i.get("size"): i.get("#text", "") for i in album.get("image", [])}
+        url = images.get("extralarge") or images.get("large") or ""
+        if url and PLACEHOLDER not in url:
+            return url
+    return None
 
 
 def cut(text, limit):
@@ -55,13 +66,11 @@ def esc(text):
     return escape(text, {'"': "&quot;"})
 
 
-def render(data, cover):
-    track, top = data["track"], data["top"]
-    playing = bool(track and track["now_playing"])
-    label = "Now playing" if playing else "Recently played"
-    name = cut(track["name"], 40) if track else "Nothing played yet"
-    artist = cut(track["artist"], 48) if track else ""
-    title = f"Last.fm: {label} {name}" + (f" by {artist}" if artist else "")
+def render(data, spot, cover):
+    top = data["top"]
+    name = cut(spot["name"], 40) if spot else "Nothing played yet"
+    sub = f'{spot["plays"]:,} plays · #{spot["rank"]} of all time' if spot else ""
+    title = f"Last.fm: on shuffle, {name}" + (f" ({sub})" if sub else "")
 
     rows_y = 184
     rows = max(len(top), 1)
@@ -76,10 +85,12 @@ def render(data, cover):
 
     label_x = 108
     eq = ""
-    if playing:
+    if spot:
         bars = "".join(f'<rect x="{108 + i * 4}" y="53" width="2" height="10" rx="1"/>' for i in range(4))
         eq = f'<g class="eq" fill="#ff9f0a">{bars}</g>'
         label_x = 130
+    scrobbles = (f'<text x="660" y="160" class="cap" fill="#8e8e93" text-anchor="end">{data["scrobbles"]:,} SCROBBLES</text>'
+                 if data.get("scrobbles") is not None else "")
 
     if top:
         lines = []
@@ -124,12 +135,12 @@ def render(data, cover):
   <text x="{W // 2}" y="18" text-anchor="middle" font-size="12" font-weight="500" fill="#a1a1a6">Music</text>
   {art}
   {eq}
-  <text x="{label_x}" y="62" class="cap" fill="{'#ff9f0a' if playing else '#8e8e93'}">{label.upper()}</text>
+  <text x="{label_x}" y="62" class="cap" fill="{'#ff9f0a' if spot else '#8e8e93'}">ON SHUFFLE</text>
   <text x="108" y="87" font-size="16" font-weight="600" fill="#f5f5f7">{esc(name)}</text>
-  <text x="108" y="108" font-size="13" fill="#8e8e93">{esc(artist)}</text>
+  <text x="108" y="108" font-size="13" fill="#8e8e93">{esc(sub)}</text>
   <line x1="20" y1="136.5" x2="{W - 20}" y2="136.5" stroke="#3d3d3d"/>
   <text x="20" y="160" class="cap" fill="#8e8e93">TOP ARTISTS · ALL TIME</text>
-  <text x="660" y="160" class="cap" fill="#8e8e93" text-anchor="end">{data["scrobbles"]:,} SCROBBLES</text>
+  {scrobbles}
   {stat_rows}
 </g>
 <rect x=".5" y=".5" width="{W - 1}" height="{height - 1}" rx="10" fill="none" stroke="#3d3d3d"/>
@@ -137,22 +148,30 @@ def render(data, cover):
 """
 
 
-def api(method, key, user, **params):
-    query = urllib.parse.urlencode({"method": method, "user": user, "api_key": key, "format": "json", **params})
+def api(method, key, attempts=3, **params):
+    query = urllib.parse.urlencode({"method": method, "api_key": key, "format": "json", **params})
     req = urllib.request.Request(f"{API}?{query}", headers=UA)
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            # Last.fm puts the real reason (bad key, rate limit, outage) in the body.
+            # Last.fm puts the real reason (bad key, Pro only, rate limit) in the body.
             err = f"Last.fm {method}: HTTP {e.code} {e.read(300).decode('utf-8', 'replace')}"
         except urllib.error.URLError as e:
             err = f"Last.fm {method}: {e.reason}"
         print(f"attempt {attempt + 1}: {err}", file=sys.stderr)
-        if attempt < 2:
+        if attempt < attempts - 1:
             time.sleep(15 * (attempt + 1))
-    sys.exit(err)
+    raise LastfmError(err)
+
+
+def optional(method, key, **params):
+    """Extras the card can live without: one try, and None if Last.fm refuses."""
+    try:
+        return api(method, key, attempts=1, **params)
+    except LastfmError:
+        return None
 
 
 def cover_data_uri(url):
@@ -174,16 +193,21 @@ def main():
     user = os.environ.get("LASTFM_USER", "AceBreaker420")
     out = sys.argv[1] if len(sys.argv) > 1 else "dist/music.svg"
 
-    data = parse(
-        api("user.getrecenttracks", key, user, limit=1),
-        api("user.gettopartists", key, user, period="overall", limit=5),
-        api("user.getinfo", key, user),
-    )
-    svg = render(data, cover_data_uri(data["track"] and data["track"]["cover_url"]))
+    try:
+        top = api("user.gettopartists", key, user=user, period="overall", limit=POOL)
+    except LastfmError as e:
+        sys.exit(str(e))
+    data = parse(top, optional("user.getinfo", key, user=user))
+    spot = pick(data)
+    cover = None
+    if spot:
+        cover = cover_data_uri(album_cover(optional("artist.gettopalbums", key, artist=spot["name"], limit=3) or {}))
+
+    svg = render(data, spot, cover)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"wrote {out}: {data['track'] and data['track']['name']!r}")
+    print(f"wrote {out}: spotlight {spot and spot['name']!r}, scrobbles {data['scrobbles']}")
 
 
 if __name__ == "__main__":

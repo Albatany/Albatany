@@ -25,8 +25,8 @@
 
 <br>
 
-<img src="https://github-stats-extended.vercel.app/api?username=Albatany&rank_icon=github&custom_title=what%20am%20i%20doing%20in%20my%20life%3F&show_icons=true&include_all_commits=true&theme=onedark" height="180" alt="GitHub stats">
-<img src="https://raw.githubusercontent.com/Albatany/Albatany/langs-card/langs.svg" height="180" alt="Most used languages, drawn as a heartbeat">
+<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/stats.svg" height="180" alt="GitHub stats">
+<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/langs.svg" height="180" alt="Most used languages, drawn as a heartbeat">
 
 </details>
 

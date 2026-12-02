@@ -1,12 +1,12 @@
 # Draws the macOS-style "Music" card from Last.fm (user AceBreaker420)
-# and publishes it to the music-card branch, which the README reads from.
+# every 15 minutes and publishes it to the music-card branch, which the README reads from.
 # Needs the repository secret LASTFM_API_KEY.
 
 name: music card
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   push:
     branches:

@@ -1,93 +1,95 @@
+import random
 import unittest
 import xml.etree.ElementTree as ET
 
-from music_card import parse, render
+from music_card import album_cover, parse, pick, render
 
 PLACEHOLDER = "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
 COVER = "https://lastfm.freetls.fastly.net/i/u/300x300/abc123.jpg"
 
 
-def track(name, artist, cover=COVER, playing=False):
-    t = {
-        "name": name,
-        "artist": {"#text": artist},
-        "image": [
-            {"#text": cover.replace("300x300", "34s"), "size": "small"},
-            {"#text": cover, "size": "extralarge"},
-        ],
-    }
-    if playing:
-        t["@attr"] = {"nowplaying": "true"}
-    return t
+def top(*names):
+    return {"topartists": {"artist": [{"name": n, "playcount": str(100 - i)} for i, n in enumerate(names)]}}
 
 
-def recent(*tracks):
-    return {"recenttracks": {"track": list(tracks)}}
-
-
-TOP = {"topartists": {"artist": [{"name": "Enola", "playcount": "86"}, {"name": "Keep", "playcount": "54"}]}}
 INFO = {"user": {"playcount": "1284"}}
+NAMES = ["Title Fight", "Whirr", "Basement", "Midrift", "Superheaven", "Citizen", "Turnover", "Nothing"]
 
 
-def data(name="Does Anyone Else", artist="Enola", playing=True, top=None, scrobbles=1284):
-    return {
-        "track": {"name": name, "artist": artist, "now_playing": playing, "cover_url": None},
-        "top": top if top is not None else [{"name": "Enola", "plays": 86}, {"name": "Keep", "plays": 54}],
-        "scrobbles": scrobbles,
-    }
+def data(names=NAMES, scrobbles=1284):
+    d = parse(top(*names), {"user": {"playcount": str(scrobbles)}} if scrobbles is not None else None)
+    return d
 
 
 class ParseTest(unittest.TestCase):
-    def test_parse_now_playing_first_track(self):
-        d = parse(recent(track("Now Song", "Enola", playing=True), track("Old Song", "Keep")), TOP, INFO)
-        self.assertEqual(d["track"]["name"], "Now Song")
-        self.assertIs(d["track"]["now_playing"], True)
+    def test_ranks_artists_and_keeps_five_for_the_list(self):
+        d = parse(top(*NAMES), INFO)
+        self.assertEqual([a["name"] for a in d["top"]], NAMES[:5])
+        self.assertEqual(d["pool"][6], {"name": "Turnover", "plays": 94, "rank": 7})
         self.assertEqual(d["scrobbles"], 1284)
-        self.assertEqual(d["top"][0], {"name": "Enola", "plays": 86})
 
-    def test_parse_ignores_placeholder_cover(self):
-        for url in ("", PLACEHOLDER):
-            d = parse(recent(track("A", "B", cover=url)), TOP, INFO)
-            self.assertIsNone(d["track"]["cover_url"])
-        d = parse(recent(track("A", "B")), TOP, INFO)
-        self.assertEqual(d["track"]["cover_url"], COVER)
+    def test_scrobbles_are_optional(self):
+        self.assertIsNone(parse(top("A"), None)["scrobbles"])
 
-    def test_parse_raises_on_api_error(self):
-        err = {"error": 10, "message": "Invalid API key"}
-        for args in ((err, TOP, INFO), (recent(), err, INFO), (recent(), TOP, err)):
+    def test_raises_on_api_error(self):
+        err = {"error": 33, "message": "Pro Required"}
+        for args in ((err, INFO), (top("A"), err)):
             with self.assertRaises(ValueError):
                 parse(*args)
 
 
+class PickTest(unittest.TestCase):
+    def test_spotlight_skips_the_listed_top_five(self):
+        d = data()
+        picks = {pick(d, random.Random(seed))["name"] for seed in range(50)}
+        self.assertEqual(picks, {"Citizen", "Turnover", "Nothing"})
+
+    def test_small_library_falls_back_to_everyone(self):
+        d = data(names=["A", "B"])
+        self.assertIn(pick(d, random.Random(1))["name"], {"A", "B"})
+        self.assertIsNone(pick(data(names=[])))
+
+
+class CoverTest(unittest.TestCase):
+    def test_skips_placeholder_covers(self):
+        albums = {"topalbums": {"album": [
+            {"image": [{"#text": PLACEHOLDER, "size": "extralarge"}]},
+            {"image": [{"#text": COVER, "size": "extralarge"}]},
+        ]}}
+        self.assertEqual(album_cover(albums), COVER)
+        self.assertIsNone(album_cover({}))
+
+
 class RenderTest(unittest.TestCase):
-    def test_render_escapes_and_is_valid_xml(self):
-        svg = render(data(name='Tom & Jerry <3 "live"'), None)
+    def test_spotlight_and_list(self):
+        d = data()
+        svg = render(d, d["pool"][6], None)
+        ET.fromstring(svg)
+        self.assertIn("ON SHUFFLE", svg)
+        self.assertIn("Turnover", svg)
+        self.assertIn("94 plays · #7 of all time", svg)
+        self.assertIn("TOP ARTISTS · ALL TIME", svg)
+        self.assertIn("1,284 SCROBBLES", svg)
+        self.assertIn('class="eq"', svg)
+
+    def test_escapes_and_truncates(self):
+        d = data(names=['Tom & Jerry <3 "live"' + "x" * 80])
+        svg = render(d, d["pool"][0], None)
         ET.fromstring(svg)
         self.assertIn("Tom &amp; Jerry &lt;3", svg)
-
-    def test_render_now_playing_vs_recent(self):
-        svg = render(data(playing=True), None)
-        self.assertIn("Now playing", svg)
-        self.assertIn('class="eq"', svg)
-        svg = render(data(playing=False), None)
-        self.assertIn("Recently played", svg)
-        self.assertNotIn('class="eq"', svg)
-
-    def test_render_truncates_long_names(self):
-        long_name = "x" * 120
-        svg = render(data(name=long_name), None)
         self.assertIn("…", svg)
-        self.assertNotIn(long_name, svg)
 
-    def test_render_empty_account(self):
-        svg = render({"track": None, "top": [], "scrobbles": 0}, None)
+    def test_empty_account_and_missing_scrobbles(self):
+        svg = render(data(names=[], scrobbles=None), None, None)
         ET.fromstring(svg)
         self.assertIn("Nothing played yet", svg)
+        self.assertNotIn("SCROBBLES", svg)
+        self.assertNotIn('class="eq"', svg)
 
     def test_render_cover(self):
-        self.assertNotIn("<image", render(data(), None))
-        svg = render(data(), "data:image/jpeg;base64,AAAA")
-        self.assertIn("<image", svg)
+        d = data()
+        self.assertNotIn("<image", render(d, d["pool"][5], None))
+        svg = render(d, d["pool"][5], "data:image/jpeg;base64,AAAA")
         self.assertIn('href="data:image/jpeg;base64,AAAA"', svg)
 
 
