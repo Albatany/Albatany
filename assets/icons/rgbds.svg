@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 256 256" role="img" aria-label="RGBDS Assembly">
+  <!-- skillicons-style tile: a handheld screen in the four-shade green palette -->
+  <rect width="256" height="256" rx="60" fill="#242938"/>
+  <rect x="36" y="40" width="184" height="124" rx="14" fill="#306230"/>
+  <rect x="50" y="54" width="156" height="96" rx="6" fill="#9bbc0f"/>
+  <text x="128" y="117" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-weight="700" font-size="40" fill="#0f380f">RGBDS</text>
+  <path d="M60 204h44M82 182v44" stroke="#8bac0f" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="166" cy="212" r="13" fill="#8bac0f"/>
+  <circle cx="198" cy="190" r="13" fill="#8bac0f"/>
+</svg>

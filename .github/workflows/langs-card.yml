@@ -1,0 +1,41 @@
+# Redraws the "Most Used Languages" card as a heartbeat trace and publishes it
+# to the langs-card branch, which the README reads from. The numbers come from
+# the github-stats-extended top-langs card, so no secret is needed.
+
+name: langs card
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: langs-card
+  cancel-in-progress: true
+
+jobs:
+  render:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: test the renderer
+        run: python3 -m unittest discover -s scripts
+
+      - name: render langs.svg
+        run: python3 scripts/langs_card.py dist/langs.svg
+
+      - name: push langs.svg to the langs-card branch
+        uses: crazy-max/ghaction-github-pages@v3.1.0
+        with:
+          target_branch: langs-card
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

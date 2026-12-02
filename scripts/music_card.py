@@ -126,7 +126,7 @@ def render(data, cover):
   <text x="108" y="87" font-size="16" font-weight="600" fill="#f5f5f7">{esc(name)}</text>
   <text x="108" y="108" font-size="13" fill="#8e8e93">{esc(artist)}</text>
   <line x1="20" y1="136.5" x2="{W - 20}" y2="136.5" stroke="#3d3d3d"/>
-  <text x="20" y="160" class="cap" fill="#8e8e93">TOP ARTISTS · LAST 30 DAYS</text>
+  <text x="20" y="160" class="cap" fill="#8e8e93">TOP ARTISTS · ALL TIME</text>
   <text x="660" y="160" class="cap" fill="#8e8e93" text-anchor="end">{data["scrobbles"]:,} SCROBBLES</text>
   {stat_rows}
 </g>
@@ -162,7 +162,7 @@ def main():
 
     data = parse(
         api("user.getrecenttracks", key, user, limit=1),
-        api("user.gettopartists", key, user, period="1month", limit=5),
+        api("user.gettopartists", key, user, period="overall", limit=5),
         api("user.getinfo", key, user),
     )
     svg = render(data, cover_data_uri(data["track"] and data["track"]["cover_url"]))
