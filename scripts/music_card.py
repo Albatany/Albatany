@@ -6,6 +6,8 @@ import base64
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from xml.sax.saxutils import escape
@@ -137,8 +139,20 @@ def render(data, cover):
 
 def api(method, key, user, **params):
     query = urllib.parse.urlencode({"method": method, "user": user, "api_key": key, "format": "json", **params})
-    with urllib.request.urlopen(urllib.request.Request(f"{API}?{query}", headers=UA), timeout=15) as r:
-        return json.load(r)
+    req = urllib.request.Request(f"{API}?{query}", headers=UA)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            # Last.fm puts the real reason (bad key, rate limit, outage) in the body.
+            err = f"Last.fm {method}: HTTP {e.code} {e.read(300).decode('utf-8', 'replace')}"
+        except urllib.error.URLError as e:
+            err = f"Last.fm {method}: {e.reason}"
+        print(f"attempt {attempt + 1}: {err}", file=sys.stderr)
+        if attempt < 2:
+            time.sleep(15 * (attempt + 1))
+    sys.exit(err)
 
 
 def cover_data_uri(url):
