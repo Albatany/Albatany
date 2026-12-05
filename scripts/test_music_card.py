@@ -28,6 +28,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(d["pool"][6], {"name": "Turnover", "plays": 94, "rank": 7})
         self.assertEqual(d["scrobbles"], 1284)
 
+    def test_free_sources_use_their_own_list_and_label(self):
+        weekly = {"weeklyartistchart": {"artist": [{"name": "B", "playcount": "3"}, {"name": "A", "playcount": "9"}]}}
+        d = parse(weekly, None, "weeklyartistchart", "THIS WEEK")
+        self.assertEqual([a["name"] for a in d["top"]], ["A", "B"])
+        svg = render(d, d["pool"][1], None)
+        self.assertIn("TOP ARTISTS · THIS WEEK", svg)
+        self.assertIn("3 plays · #2 this week", svg)
+
     def test_scrobbles_are_optional(self):
         self.assertIsNone(parse(top("A"), None)["scrobbles"])
 

@@ -20,7 +20,14 @@ from xml.sax.saxutils import escape
 API = "https://ws.audioscrobbler.com/2.0/"
 UA = {"User-Agent": "github-profile-music-card"}
 PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f"  # Last.fm's grey star image
-POOL = 50  # how many all-time artists the spotlight picks from
+POOL = 50  # how many artists the spotlight picks from
+# Where the artist list can come from, best first. Last.fm put user.gettopartists
+# (and recent tracks) behind its paid Pro plan, so the free methods follow.
+SOURCES = [
+    ("user.gettopartists", {"period": "overall"}, "topartists", "ALL TIME"),
+    ("library.getartists", {}, "artists", "ALL TIME"),
+    ("user.getweeklyartistchart", {}, "weeklyartistchart", "THIS WEEK"),
+]
 UI = "-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif"
 W = 680
 
@@ -29,16 +36,18 @@ class LastfmError(Exception):
     pass
 
 
-def parse(top, info=None):
+def parse(top, info=None, key="topartists", period="ALL TIME"):
     for payload in (top, info or {}):
         if "error" in payload:
             raise ValueError(f"Last.fm error {payload['error']}: {payload.get('message', '')}")
 
-    artists = top.get("topartists", {}).get("artist", [])
+    artists = top.get(key, {}).get("artist", [])
     artists = [artists] if isinstance(artists, dict) else artists
+    artists = sorted(artists, key=lambda a: int(a["playcount"]), reverse=True)
     ranked = [{"name": a["name"], "plays": int(a["playcount"]), "rank": i + 1} for i, a in enumerate(artists)]
     scrobbles = (info or {}).get("user", {}).get("playcount")
-    return {"top": ranked[:5], "pool": ranked, "scrobbles": int(scrobbles) if scrobbles is not None else None}
+    return {"top": ranked[:5], "pool": ranked, "period": period,
+            "scrobbles": int(scrobbles) if scrobbles is not None else None}
 
 
 def pick(data, rng=random):
@@ -69,7 +78,8 @@ def esc(text):
 def render(data, spot, cover):
     top = data["top"]
     name = cut(spot["name"], 40) if spot else "Nothing played yet"
-    sub = f'{spot["plays"]:,} plays · #{spot["rank"]} of all time' if spot else ""
+    span = "of all time" if data.get("period", "ALL TIME") == "ALL TIME" else "this week"
+    sub = f'{spot["plays"]:,} plays · #{spot["rank"]} {span}' if spot else ""
     title = f"Last.fm: on shuffle, {name}" + (f" ({sub})" if sub else "")
 
     rows_y = 184
@@ -139,7 +149,7 @@ def render(data, spot, cover):
   <text x="108" y="87" font-size="16" font-weight="600" fill="#f5f5f7">{esc(name)}</text>
   <text x="108" y="108" font-size="13" fill="#8e8e93">{esc(sub)}</text>
   <line x1="20" y1="136.5" x2="{W - 20}" y2="136.5" stroke="#3d3d3d"/>
-  <text x="20" y="160" class="cap" fill="#8e8e93">TOP ARTISTS · ALL TIME</text>
+  <text x="20" y="160" class="cap" fill="#8e8e93">TOP ARTISTS · {data.get("period", "ALL TIME")}</text>
   {scrobbles}
   {stat_rows}
 </g>
@@ -158,12 +168,30 @@ def api(method, key, attempts=3, **params):
         except urllib.error.HTTPError as e:
             # Last.fm puts the real reason (bad key, Pro only, rate limit) in the body.
             err = f"Last.fm {method}: HTTP {e.code} {e.read(300).decode('utf-8', 'replace')}"
+            if 400 <= e.code < 500 and e.code != 429:
+                break  # a refusal, not a hiccup: asking again will not help
         except urllib.error.URLError as e:
             err = f"Last.fm {method}: {e.reason}"
         print(f"attempt {attempt + 1}: {err}", file=sys.stderr)
         if attempt < attempts - 1:
             time.sleep(15 * (attempt + 1))
     raise LastfmError(err)
+
+
+def artists_from_first_free_source(key, user):
+    """Try each source in turn and log why the refused ones were skipped."""
+    for method, params, list_key, period in SOURCES:
+        try:
+            payload = api(method, key, user=user, limit=POOL, **params)
+        except LastfmError as e:
+            print(f"skip {method}: {e}", file=sys.stderr)
+            continue
+        if "error" in payload or list_key not in payload:
+            print(f"skip {method}: {str(payload)[:200]}", file=sys.stderr)
+            continue
+        print(f"using {method} ({period.lower()})")
+        return payload, list_key, period
+    sys.exit("every Last.fm source refused; see the skip lines above")
 
 
 def optional(method, key, **params):
@@ -193,11 +221,8 @@ def main():
     user = os.environ.get("LASTFM_USER", "AceBreaker420")
     out = sys.argv[1] if len(sys.argv) > 1 else "dist/music.svg"
 
-    try:
-        top = api("user.gettopartists", key, user=user, period="overall", limit=POOL)
-    except LastfmError as e:
-        sys.exit(str(e))
-    data = parse(top, optional("user.getinfo", key, user=user))
+    top, list_key, period = artists_from_first_free_source(key, user)
+    data = parse(top, optional("user.getinfo", key, user=user), list_key, period)
     spot = pick(data)
     cover = None
     if spot:
@@ -207,7 +232,7 @@ def main():
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"wrote {out}: spotlight {spot and spot['name']!r}, scrobbles {data['scrobbles']}")
+    print(f"wrote {out}: spotlight {spot and spot['name']!r}, cover {'yes' if cover else 'no'}, scrobbles {data['scrobbles']}")
 
 
 if __name__ == "__main__":
