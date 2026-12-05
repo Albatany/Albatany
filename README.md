@@ -12,6 +12,7 @@
 
 <img src="assets/whoami-terminal.svg" alt="whoami: Aziz Albatany, Informatics student and Minecraft Developer into game dev, design, servers and ethical hacking" width="100%">
 <a href="https://www.last.fm/user/AceBreaker420"><img src="https://albatany-cards.vercel.app/api/music" alt="Last.fm: what AceBreaker420 is listening to" width="100%"></a>
+<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/github.svg" alt="GitHub stats and most used languages, drawn as a heartbeat" width="100%">
 
 ### Stack
 
@@ -23,11 +24,6 @@
 | **Data and cloud** | <img src="https://skillicons.dev/icons?i=mysql&theme=dark" width="40" height="40" alt="MySQL" title="MySQL">&ensp;<img src="https://skillicons.dev/icons?i=postgres&theme=dark" width="40" height="40" alt="PostgreSQL" title="PostgreSQL">&ensp;<img src="https://skillicons.dev/icons?i=mongodb&theme=dark" width="40" height="40" alt="MongoDB" title="MongoDB">&ensp;<img src="https://skillicons.dev/icons?i=supabase&theme=dark" width="40" height="40" alt="Supabase" title="Supabase">&ensp;<img src="https://skillicons.dev/icons?i=nginx&theme=dark" width="40" height="40" alt="Nginx" title="Nginx">&ensp;<img src="https://skillicons.dev/icons?i=gcp&theme=dark" width="40" height="40" alt="Google Cloud" title="Google Cloud">&ensp;<img src="https://skillicons.dev/icons?i=aws&theme=dark" width="40" height="40" alt="AWS" title="AWS"> |
 | **Game and design** | <img src="https://skillicons.dev/icons?i=unity&theme=dark" width="40" height="40" alt="Unity" title="Unity">&ensp;<img src="https://skillicons.dev/icons?i=godot&theme=dark" width="40" height="40" alt="Godot" title="Godot">&ensp;<img src="https://skillicons.dev/icons?i=robloxstudio&theme=dark" width="40" height="40" alt="Roblox Studio" title="Roblox Studio">&ensp;<img src="https://skillicons.dev/icons?i=blender&theme=dark" width="40" height="40" alt="Blender" title="Blender">&ensp;<img src="https://skillicons.dev/icons?i=figma&theme=dark" width="40" height="40" alt="Figma" title="Figma">&ensp;<img src="https://skillicons.dev/icons?i=ps&theme=dark" width="40" height="40" alt="Photoshop" title="Photoshop">&ensp;<img src="assets/icons/canva.svg" width="40" height="40" alt="Canva" title="Canva">&ensp;<img src="assets/icons/paintnet.svg" width="40" height="40" alt="Paint.NET" title="Paint.NET"> |
 | **Tools** | <img src="https://skillicons.dev/icons?i=git&theme=dark" width="40" height="40" alt="Git" title="Git">&ensp;<img src="https://skillicons.dev/icons?i=vscode&theme=dark" width="40" height="40" alt="VS Code" title="VS Code">&ensp;<img src="https://skillicons.dev/icons?i=visualstudio&theme=dark" width="40" height="40" alt="Visual Studio" title="Visual Studio">&ensp;<img src="https://skillicons.dev/icons?i=idea&theme=dark" width="40" height="40" alt="IntelliJ IDEA" title="IntelliJ IDEA">&ensp;<img src="https://skillicons.dev/icons?i=eclipse&theme=dark" width="40" height="40" alt="Eclipse" title="Eclipse">&ensp;<img src="https://skillicons.dev/icons?i=arduino&theme=dark" width="40" height="40" alt="Arduino IDE" title="Arduino IDE">&ensp;<img src="https://skillicons.dev/icons?i=notion&theme=dark" width="40" height="40" alt="Notion" title="Notion">&ensp;<img src="https://skillicons.dev/icons?i=replit&theme=dark" width="40" height="40" alt="Replit" title="Replit"> |
-
-<br>
-
-<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/stats.svg" height="180" alt="GitHub stats">
-<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/langs.svg" height="180" alt="Most used languages, drawn as a heartbeat">
 
 </details>
 
