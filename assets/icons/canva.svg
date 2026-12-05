@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 256 256" role="img" aria-label="Canva">
+  <!-- skillicons-style tile: gradient disc with a hand-drawn C -->
+  <defs>
+    <linearGradient id="canva-disc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00c4cc"/><stop offset=".55" stop-color="#5a32fa"/><stop offset="1" stop-color="#7d2ae8"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="#242938"/>
+  <circle cx="128" cy="128" r="86" fill="url(#canva-disc)"/>
+  <path d="M158 100a40 40 0 1 0 0 56" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+</svg>

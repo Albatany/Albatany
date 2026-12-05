@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 256 256" role="img" aria-label="Paint.NET">
+  <!-- skillicons-style tile: a palette with a brush -->
+  <rect width="256" height="256" rx="60" fill="#242938"/>
+  <path d="M128 42c-52 0-90 36-90 82 0 40 30 68 62 68 16 0 22-10 18-22-4-11 2-22 16-22h24c34 0 60-20 60-48 0-34-38-58-90-58z" fill="#dfe6f0"/>
+  <circle cx="84" cy="112" r="15" fill="#ff5f57"/>
+  <circle cx="110" cy="78" r="15" fill="#febc2e"/>
+  <circle cx="152" cy="74" r="15" fill="#28c840"/>
+  <circle cx="186" cy="102" r="15" fill="#64d2ff"/>
+  <path d="M214 140l-62 62" stroke="#c98a4b" stroke-width="16" stroke-linecap="round"/>
+  <path d="M156 186l-14 14" stroke="#a1a1a6" stroke-width="20"/>
+  <path d="M140 202c-6 6-6 18-20 24 18 4 34-2 36-14z" fill="#0071e3"/>
+</svg>

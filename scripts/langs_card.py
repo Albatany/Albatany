@@ -5,7 +5,7 @@ the shape always follows the real numbers. Several animations are prepared
 (VARIANTS) and every render picks one, plus a tempo, at random, so the card
 moves differently from one update to the next.
 
-The style matches the github-stats-extended onedark stats card beside it.
+It is drawn as a macOS window, like the Music, terminal and stats cards.
 See github_cards.py for where the numbers come from.
 """
 import html
@@ -22,12 +22,12 @@ COUNT = 12
 W, H = 420, 195          # same height as the stats card, so both scale alike in the README
 X0, X1 = 20, W - 20      # trace area
 SPAN = X1 - X0
-BASE, PEAK = 100, 52     # baseline and highest spike
+BASE, PEAK = 94, 46      # baseline and highest spike
 R_AT = 0.45              # where the R spike sits inside a beat
 VARIANTS = ("monitor", "draw", "ripple", "scan", "flow")
 TEMPOS = (0.5, 0.6, 0.75)  # seconds per beat: 120, 100 and 80 bpm
-FONT = "'Segoe UI', Ubuntu, Sans-Serif"
-TITLE, TEXT, BG, BORDER = "#e4bf7a", "#df6d74", "#282c34", "#e4e2e2"   # onedark
+UI = "-apple-system, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif"
+FG, DIM, SOFT, BG, LINE = "#ececec", "#8e8e93", "#a1a1a6", "#1e1e1e", "#3d3d3d"   # macOS window
 FALLBACK = "#9aa0a6"
 SHORT = {"Jupyter Notebook": "Jupyter", "Visual Basic .NET": "VB.NET", "Vim Script": "Vim"}
 
@@ -108,7 +108,7 @@ def monitor(segs, points, tempo):
     css = (f".gap {{ animation: sweep {t:.2f}s linear infinite; }} .cursor {{ animation: follow {t:.2f}s linear infinite; }} "
            f"@keyframes sweep {{ from {{ transform: translateX(0); }} to {{ transform: translateX({SPAN}px); }} }} "
            + keyframes("follow", follow(points)))
-    fx = (f'<g class="fx" clip-path="url(#screen)"><rect class="gap" x="{X0 + 3}" y="44" width="34" height="72" fill="url(#fadegap)"/>'
+    fx = (f'<g class="fx" clip-path="url(#screen)"><rect class="gap" x="{X0 + 3}" y="38" width="34" height="72" fill="url(#fadegap)"/>'
           f"{CURSOR}</g>")
     return css, fx, ""
 
@@ -164,8 +164,8 @@ def scan(segs, points, tempo):
     css.append(f".scanline {{ animation: scan {t:.2f}s linear infinite; }} " + keyframes("scan", [
         (0, "transform: translateX(0); opacity: 1"), (f, f"transform: translateX({SPAN}px); opacity: 1"),
         (f + 2, "opacity: 0"), (100, f"transform: translateX({SPAN}px); opacity: 0")]))
-    fx.append(f'<g class="fx" clip-path="url(#screen)"><g class="scanline"><rect x="{X0 - 8}" y="44" width="16" height="72" fill="url(#beam)"/>'
-              f'<rect x="{X0 - 1}" y="44" width="2" height="72" fill="#ffffff" opacity=".6"/></g></g>')
+    fx.append(f'<g class="fx" clip-path="url(#screen)"><g class="scanline"><rect x="{X0 - 8}" y="38" width="16" height="72" fill="url(#beam)"/>'
+              f'<rect x="{X0 - 1}" y="38" width="2" height="72" fill="#ffffff" opacity=".6"/></g></g>')
     return " ".join(css), "".join(fx), ".seg { opacity: .28; }"
 
 
@@ -198,13 +198,13 @@ def render(langs, variant=None, tempo=None, rng=random):
     length = ' pathLength="1"' if variant == "draw" else ""
     trace = "".join(poly(pts, color, f"seg s{i}", length) for i, (pts, color) in enumerate(segs))
 
-    grid = "".join(f'<path d="M{x} 44V116"/>' for x in range(X0, X1 + 1, 20))
-    grid += "".join(f'<path d="M{X0} {y}H{X1}"/>' for y in range(48, 117, 17))
+    grid = "".join(f'<path d="M{x} 38V110"/>' for x in range(X0, X1 + 1, 20))
+    grid += "".join(f'<path d="M{X0} {y}H{X1}"/>' for y in range(42, 111, 17))
 
     cols, cw = 3, (W - 50 + 14) / 3   # last column's percentages end 25px from the edge
     legend = []
     for i, lang in enumerate(langs):
-        x, y = 25 + (i % cols) * cw, 133 + (i // cols) * 16
+        x, y = 25 + (i % cols) * cw, 130 + (i // cols) * 16
         legend.append(
             f'<g class="stagger" style="animation-delay: {450 + i * 60}ms">'
             f'<circle cx="{x + 5:.1f}" cy="{y - 4}" r="4.5" fill="{legible(lang["color"])}"/>'
@@ -213,7 +213,7 @@ def render(langs, variant=None, tempo=None, rng=random):
             "</g>"
         )
     if not langs:
-        legend.append('<text x="25" y="140" class="lang">No languages yet</text>')
+        legend.append('<text x="25" y="136" class="lang">No languages yet</text>')
 
     summary = ", ".join(f'{l["name"]} {l["pct"]:.1f}%' for l in langs) or "none yet"
     peak = 100 * R_AT
@@ -221,12 +221,11 @@ def render(langs, variant=None, tempo=None, rng=random):
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" fill="none" role="img" aria-labelledby="t" data-variant="{variant}">
 <title id="t">Most used languages: {esc(summary)}</title>
 <style>
-  .header {{ font: 600 18px {FONT}; fill: {TITLE}; animation: fade .8s ease-in-out forwards; }}
-  @supports (-moz-appearance: auto) {{ .header {{ font-size: 15.5px; }} }}
-  .lang {{ font: 400 11px {FONT}; fill: {TEXT}; }}
-  .pct {{ opacity: .75; font-variant-numeric: tabular-nums; }}
+  text {{ font-family: {UI}; }}
+  .lang {{ font-size: 11px; fill: {FG}; }}
+  .pct {{ fill: {DIM}; font-variant-numeric: tabular-nums; }}
   .stagger {{ opacity: 0; animation: fade .3s ease-in-out forwards; }}
-  .grid path {{ stroke: {TITLE}; stroke-opacity: .07; }}
+  .grid path {{ stroke: #ffffff; stroke-opacity: .05; }}
   polyline {{ fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }}
   .glow {{ stroke-width: 6; opacity: 0; }}
   .ring, .lit {{ opacity: 0; }}
@@ -242,20 +241,28 @@ def render(langs, variant=None, tempo=None, rng=random):
   }}
 </style>
 <defs>
+  <clipPath id="win"><rect width="{W}" height="{H}" rx="10"/></clipPath>
+  <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#2e2e2e"/></linearGradient>
   <linearGradient id="fadegap" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="{BG}"/><stop offset=".45" stop-color="{BG}"/><stop offset="1" stop-color="{BG}" stop-opacity="0"/>
   </linearGradient>
   <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
   </linearGradient>
-  <clipPath id="screen"><rect x="{X0 - 4}" y="40" width="{SPAN + 8}" height="80"/></clipPath>
+  <clipPath id="screen"><rect x="{X0 - 4}" y="34" width="{SPAN + 8}" height="80"/></clipPath>
 </defs>
-<rect x=".5" y=".5" rx="4.5" width="{W - 1}" height="{H - 1}" fill="{BG}" stroke="{BORDER}"/>
-<text x="25" y="35" class="header">Most Used Languages</text>
-<g transform="translate({W - 41} 21)"><path class="heart" d="M8 14.5S1 10.2 1 5.4A3.7 3.7 0 0 1 8 3.6a3.7 3.7 0 0 1 7 1.8c0 4.8-7 9.1-7 9.1z" fill="{TEXT}"/></g>
-<g class="grid">{grid}</g>
-<g class="trace">{trace}</g>
-{fx}
-{"".join(legend)}
+<g clip-path="url(#win)">
+  <rect width="{W}" height="{H}" fill="{BG}"/>
+  <rect width="{W}" height="28" fill="url(#bar)"/>
+  <line x1="0" y1="28.5" x2="{W}" y2="28.5" stroke="{LINE}"/>
+  <circle cx="20" cy="14" r="6" fill="#ff5f57"/><circle cx="40" cy="14" r="6" fill="#febc2e"/><circle cx="60" cy="14" r="6" fill="#28c840"/>
+  <text x="{W // 2}" y="18" text-anchor="middle" font-size="12" font-weight="500" fill="{SOFT}">Most Used Languages</text>
+  <g transform="translate({W - 30} 7)"><path class="heart" d="M8 14.5S1 10.2 1 5.4A3.7 3.7 0 0 1 8 3.6a3.7 3.7 0 0 1 7 1.8c0 4.8-7 9.1-7 9.1z" fill="#ff5f57"/></g>
+  <g class="grid">{grid}</g>
+  <g class="trace">{trace}</g>
+  {fx}
+  {"".join(legend)}
+</g>
+<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="10" fill="none" stroke="{LINE}"/>
 </svg>
 """

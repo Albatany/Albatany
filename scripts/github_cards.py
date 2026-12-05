@@ -1,6 +1,6 @@
 """Write the profile's two GitHub cards with fresh numbers.
 
-- stats.svg: the github-stats-extended stats card, mirrored as is.
+- stats.svg: the github-stats-extended stats numbers, drawn as a macOS window (stats_card.py).
 - langs.svg: the same service's top languages, drawn as a heartbeat (langs_card.py).
 
 The service reads GitHub with the owner's own sign-in, so private repositories
@@ -16,12 +16,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from langs_card import COUNT, parse, render
+import langs_card
+import stats_card
 
 SERVICE = "https://github-stats-extended.vercel.app/api"
 STATS = {"rank_icon": "github", "custom_title": "what am i doing in my life?", "show_icons": "true",
          "include_all_commits": "true", "theme": "onedark"}
-LANGS = {"layout": "compact", "langs_count": COUNT, "theme": "onedark"}
+LANGS = {"layout": "compact", "langs_count": langs_card.COUNT, "theme": "onedark"}
 
 
 def fresh(path, user, params, attempts=3):
@@ -39,29 +40,22 @@ def fresh(path, user, params, attempts=3):
     raise RuntimeError(err)
 
 
-def check_stats(svg):
-    """The service answers errors with an SVG too; never publish one of those."""
-    if "Total Stars Earned" not in svg or "<svg" not in svg:
-        raise ValueError("the stats card came back without stats")
-    return svg
-
-
 def main():
     user = os.environ.get("GITHUB_USER") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "Albatany"
     out = sys.argv[1] if len(sys.argv) > 1 else "dist"
     os.makedirs(out, exist_ok=True)
 
-    stats = check_stats(fresh("", user, STATS))
-    langs = parse(fresh("/top-langs", user, LANGS))
-    variant = os.environ.get("LANGS_VARIANT") or None
-    svg = render(langs, variant)
+    stats = stats_card.parse(fresh("", user, STATS))
+    langs = langs_card.parse(fresh("/top-langs", user, LANGS))
+    svg = langs_card.render(langs, os.environ.get("LANGS_VARIANT") or None)
 
     with open(os.path.join(out, "stats.svg"), "w", encoding="utf-8") as f:
-        f.write(stats)
+        f.write(stats_card.render(stats))
     with open(os.path.join(out, "langs.svg"), "w", encoding="utf-8") as f:
         f.write(svg)
     picked = svg.split('data-variant="', 1)[1].split('"', 1)[0]
-    print(f"wrote {out}/stats.svg and {out}/langs.svg ({picked}): "
+    print(f"wrote {out}/stats.svg (" + ", ".join(f"{l} {v}" for _, l, v in stats["rows"]) + f", rank {stats['rank']})")
+    print(f"wrote {out}/langs.svg ({picked}): "
           + ", ".join(f'{l["name"]} {l["pct"]:.1f}%' for l in langs))
 
 
