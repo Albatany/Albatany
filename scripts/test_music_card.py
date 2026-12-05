@@ -1,135 +1,106 @@
-import random
+import datetime as dt
 import unittest
 import xml.etree.ElementTree as ET
 
-from music_card import album_cover, listenbrainz_cover, listenbrainz_plays, parse, pick, refusal, render, tally
+from music_card import ago, itunes_artwork, parse_widget, render
 
-PLACEHOLDER = "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
-COVER = "https://lastfm.freetls.fastly.net/i/u/300x300/abc123.jpg"
-
-
-def top(*names):
-    return {"topartists": {"artist": [{"name": n, "playcount": str(100 - i)} for i, n in enumerate(names)]}}
+NOW = dt.datetime(2026, 12, 5, 2, 20, tzinfo=dt.timezone.utc)
+FONT = "font-family=\"-apple-system, 'Segoe UI'\""
 
 
-INFO = {"user": {"playcount": "1284"}}
-NAMES = ["Title Fight", "Whirr", "Basement", "Midrift", "Superheaven", "Citizen", "Turnover", "Nothing"]
+def widget(*tracks, stats=True):
+    """Mimic the Last.fm Recently Played widget's markup."""
+    head = ('<svg><a class="x-a" href="https://www.last.fm/user/AceBreaker420"><image href="data:image/png;base64,AVATAR"/></a>'
+            '<text>Recently Played</text>')
+    if stats:
+        head += (f'<text {FONT} font-size="10">SCROBBLES</text><text {FONT} font-size="15">71,321</text>'
+                 f'<text {FONT} font-size="10">ARTISTS</text><text {FONT} font-size="15">1,663</text>')
+    body = ""
+    for name, artist, album, status, cover in tracks:
+        tip = f"{name}\nby {artist}" + (f"\nfrom {album}" if album else "")
+        if cover:
+            body += f'<clipPath id="c"><rect/></clipPath><image x="16" y="53" width="32" height="32" href="{cover}" clip-path="url(#c)"/>'
+        body += (f'<a class="x-a" href="https://www.last.fm/music/{artist}/_/{name}" target="_blank">'
+                 f'<text class="x-t" x="60" {FONT}><title>{tip}</title>{name}</text></a>'
+                 f'<text x="60"><title>{tip}</title>{artist}</text>')
+        body += ('<text fill="#d51007">Scrobbling now</text>' if status == "now"
+                 else f'<text x="384"><title>Scrobbled {status} UTC</title>6m ago</text>')
+        body += '<rect x="16" height="1"/>'
+    return head + body + "</svg>"
 
 
-def data(names=NAMES, scrobbles=1284):
-    return parse(tally(top(*names), "topartists"), scrobbles)
+LIVE = widget(
+    ("Lebur", "Supple", "Nothing Can Explain", "now", "data:image/jpeg;base64,LEBUR"),
+    ("A Sad Cartoon", "Loathe", "I Let It In", "Dec 5, 2026 at 02:12", "data:image/jpeg;base64,SAD"),
+    ("Tom &amp; Jerry", "Harum Manis", "", "Dec 5, 2026 at 02:04", None),
+    ("Bloom In Time", "Eastcape", "Bloom In Time", "Dec 4, 2026 at 23:01", "data:image/jpeg;base64,BLOOM"),
+)
 
 
 class ParseTest(unittest.TestCase):
-    def test_ranks_artists_and_keeps_five_for_the_list(self):
-        d = parse(tally(top(*NAMES), "topartists"), 1284)
-        self.assertEqual([a["name"] for a in d["top"]], NAMES[:5])
-        self.assertEqual(d["pool"][6], {"name": "Turnover", "plays": 94, "rank": 7})
-        self.assertEqual(d["scrobbles"], 1284)
+    def test_reads_tracks_status_covers_and_totals(self):
+        d = parse_widget(LIVE)
+        first, second, third = d["tracks"][:3]
+        self.assertEqual((first["name"], first["artist"], first["album"]), ("Lebur", "Supple", "Nothing Can Explain"))
+        self.assertTrue(first["now_playing"])
+        self.assertIsNone(first["when"])
+        self.assertEqual(first["cover"], "data:image/jpeg;base64,LEBUR")   # not the avatar in the header
+        self.assertFalse(second["now_playing"])
+        self.assertEqual(second["when"], dt.datetime(2026, 12, 5, 2, 12, tzinfo=dt.timezone.utc))
+        self.assertEqual(third["name"], "Tom & Jerry")
+        self.assertIsNone(third["cover"])
+        self.assertEqual(third["album"], "")
+        self.assertEqual(d["stats"], {"SCROBBLES": 71321, "ARTISTS": 1663})
 
-    def test_free_sources_use_their_own_list_and_label(self):
-        weekly = {"weeklyartistchart": {"artist": [{"name": "B", "playcount": "3"}, {"name": "A", "playcount": "9"}]}}
-        d = parse(tally(weekly, "weeklyartistchart"), None, "THIS WEEK")
-        self.assertEqual([a["name"] for a in d["top"]], ["A", "B"])
-        svg = render(d, d["pool"][1], None)
-        self.assertIn("TOP ARTISTS · THIS WEEK", svg)
-        self.assertIn("3 plays · #2 this week", svg)
-
-    def test_tracks_are_added_up_per_artist(self):
-        tracks = {"weeklytrackchart": {"track": [
-            {"artist": {"#text": "A"}, "playcount": "4"},
-            {"artist": {"#text": "B"}, "playcount": "5"},
-            {"artist": {"#text": "A"}, "playcount": "3"},
-        ]}}
-        self.assertEqual(tally(tracks, "weeklytrackchart", "track", ("artist", "#text")), {"A": 7, "B": 5})
-        single = {"toptracks": {"track": {"artist": {"name": "C"}, "playcount": "2"}}}
-        self.assertEqual(tally(single, "toptracks", "track", ("artist", "name")), {"C": 2})
-
-    def test_scrobbles_are_optional(self):
-        self.assertIsNone(parse(tally(top("A"), "topartists"))["scrobbles"])
-
-    def test_raises_on_api_error(self):
+    def test_rejects_a_widget_without_tracks(self):
         with self.assertRaises(ValueError):
-            tally({"error": 33, "message": "Pro Required"}, "topartists")
-
-
-class SourceTest(unittest.TestCase):
-    def test_pro_only_is_a_known_refusal_and_a_bad_key_is_not(self):
-        pro = refusal("user.gettopartists", 403, '{"message":"Pro Required","error":33}')
-        self.assertTrue(pro.known)
-        self.assertIn("HTTP 403", str(pro))
-        self.assertFalse(refusal("user.gettopartists", 403, '{"message":"Invalid API key","error":10}').known)
-        self.assertFalse(refusal("user.gettopartists", 502, "<html>bad gateway</html>").known)
-
-    def test_listenbrainz_stats_and_cover(self):
-        stats = {"payload": {"artists": [{"artist_name": "Wax Tailor", "listen_count": 4298},
-                                         {"artist_name": "Abakus", "listen_count": 3809}]}}
-        d = parse(listenbrainz_plays(stats), 220287, "ALL TIME", "ListenBrainz")
-        svg = render(d, d["pool"][1], None)
-        self.assertIn("220,287 LISTENS", svg)
-        self.assertIn("ListenBrainz: on shuffle, Abakus", svg)
-        groups = {"payload": {"release_groups": [
-            {"artist_name": "Abakus", "caa_release_mbid": None, "caa_id": None},
-            {"artist_name": "Abakus", "caa_release_mbid": "abc", "caa_id": 42},
-        ]}}
-        self.assertEqual(listenbrainz_cover(groups, "Abakus"), "https://coverartarchive.org/release/abc/42-250.jpg")
-        self.assertIsNone(listenbrainz_cover(groups, "Nobody"))
-        self.assertIsNone(listenbrainz_cover(None, "Abakus"))
-
-
-class PickTest(unittest.TestCase):
-    def test_spotlight_skips_the_listed_top_five(self):
-        d = data()
-        picks = {pick(d, random.Random(seed))["name"] for seed in range(50)}
-        self.assertEqual(picks, {"Citizen", "Turnover", "Nothing"})
-
-    def test_small_library_falls_back_to_everyone(self):
-        d = data(names=["A", "B"])
-        self.assertIn(pick(d, random.Random(1))["name"], {"A", "B"})
-        self.assertIsNone(pick(data(names=[])))
+            parse_widget("<svg><text>User not found</text></svg>")
 
 
 class CoverTest(unittest.TestCase):
-    def test_skips_placeholder_covers(self):
-        albums = {"topalbums": {"album": [
-            {"image": [{"#text": PLACEHOLDER, "size": "extralarge"}]},
-            {"image": [{"#text": COVER, "size": "extralarge"}]},
-        ]}}
-        self.assertEqual(album_cover(albums), COVER)
-        self.assertIsNone(album_cover({}))
+    def test_itunes_needs_the_same_artist_and_title(self):
+        track = {"name": "Lebur", "artist": "Supple"}
+        hit = {"trackName": "Lebur", "artistName": "supple", "artworkUrl100": "https://x/a.png/100x100bb.jpg"}
+        miss = {"trackName": "Lebur", "artistName": "Someone Else", "artworkUrl100": "https://x/b.png/100x100bb.jpg"}
+        self.assertEqual(itunes_artwork({"results": [miss, hit]}, track), "https://x/a.png/300x300bb.jpg")
+        self.assertIsNone(itunes_artwork({"results": [miss]}, track))
+        live = {"trackName": "Lebur (Live)", "artistName": "Supple", "artworkUrl100": "https://x/c/100x100bb.jpg"}
+        self.assertEqual(itunes_artwork({"results": [live]}, track), "https://x/c/300x300bb.jpg")
 
 
 class RenderTest(unittest.TestCase):
-    def test_spotlight_and_list(self):
-        d = data()
-        svg = render(d, d["pool"][6], None)
+    def test_now_playing_with_recent_tracks(self):
+        svg = render(parse_widget(LIVE), now=NOW)
         ET.fromstring(svg)
-        self.assertIn("ON SHUFFLE", svg)
-        self.assertIn("Turnover", svg)
-        self.assertIn("94 plays · #7 of all time", svg)
-        self.assertIn("TOP ARTISTS · ALL TIME", svg)
-        self.assertIn("1,284 SCROBBLES", svg)
+        self.assertIn("NOW PLAYING", svg)
         self.assertIn('class="eq"', svg)
+        self.assertIn("Last.fm: Now playing Lebur by Supple", svg)
+        self.assertIn('href="data:image/jpeg;base64,LEBUR"', svg)
+        self.assertIn("71,321 SCROBBLES · 1,663 ARTISTS", svg)
+        self.assertIn(">8m ago<", svg)
+        self.assertIn(">3h ago<", svg)
+        self.assertIn("Tom &amp; Jerry", svg)
 
-    def test_escapes_and_truncates(self):
-        d = data(names=['Tom & Jerry <3 "live"' + "x" * 80])
-        svg = render(d, d["pool"][0], None)
-        ET.fromstring(svg)
-        self.assertIn("Tom &amp; Jerry &lt;3", svg)
-        self.assertIn("…", svg)
-
-    def test_empty_account_and_missing_scrobbles(self):
-        svg = render(data(names=[], scrobbles=None), None, None)
-        ET.fromstring(svg)
-        self.assertIn("Nothing played yet", svg)
-        self.assertNotIn("SCROBBLES", svg)
+    def test_recently_played_shows_when(self):
+        d = parse_widget(LIVE)
+        d["tracks"] = d["tracks"][1:]
+        svg = render(d, "data:image/jpeg;base64,SHARP", now=NOW)
+        self.assertIn("RECENTLY PLAYED", svg)
         self.assertNotIn('class="eq"', svg)
+        self.assertIn("Loathe · 8m ago", svg)
+        self.assertIn('href="data:image/jpeg;base64,SHARP"', svg)
 
-    def test_render_cover(self):
-        d = data()
-        self.assertNotIn("<image", render(d, d["pool"][5], None))
-        svg = render(d, d["pool"][5], "data:image/jpeg;base64,AAAA")
-        self.assertIn('href="data:image/jpeg;base64,AAAA"', svg)
+    def test_empty_and_failure_cards(self):
+        svg = render({"tracks": []}, note="Last.fm is not answering right now")
+        ET.fromstring(svg)
+        self.assertIn("Last.fm is not answering right now", svg)
+        self.assertIn("No earlier tracks yet", svg)
+
+    def test_ago(self):
+        mins = lambda m: NOW - dt.timedelta(minutes=m)
+        self.assertEqual([ago(mins(m), NOW) for m in (0.5, 8, 190, 3000, 20000)],
+                         ["just now", "8m ago", "3h ago", "2d ago", "Nov 21"])
+        self.assertEqual(ago(None, NOW), "")
 
 
 if __name__ == "__main__":

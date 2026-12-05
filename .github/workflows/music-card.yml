@@ -1,8 +1,7 @@
-# Draws the macOS-style "Music" card from Last.fm (user AceBreaker420)
-# every 15 minutes and publishes it to the music-card branch, which the README reads from.
-# Needs the repository secret LASTFM_API_KEY. Set the repository variable
-# LISTENBRAINZ_USER to read the free ListenBrainz stats first instead.
-# When no source answers (Last.fm's Pro paywall), the run warns and the last card stays.
+# Draws the macOS-style "Music" card from Last.fm (user AceBreaker420) and publishes it
+# to the music-card branch, which the README reads from. Last.fm's own API now needs Pro,
+# so music_card.py reads the public Last.fm Recently Played widget; no secret is needed.
+# GitHub runs this schedule far less often than asked (often hours apart), plus on every push.
 
 name: music card
 
@@ -33,9 +32,6 @@ jobs:
 
       - name: render music.svg
         run: python3 scripts/music_card.py dist/music.svg
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LISTENBRAINZ_USER: ${{ vars.LISTENBRAINZ_USER }}
 
       - name: push music.svg to the music-card branch
         if: hashFiles('dist/music.svg') != ''
