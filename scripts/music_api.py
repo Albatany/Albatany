@@ -1,7 +1,8 @@
 """Vercel function that serves the Music card live, so it follows Last.fm as songs play.
 
 Deployed as api/music.py with music_card.py beside the api folder; locally both
-sit in scripts/. Point the README's music image at it once it is deployed.
+sit in scripts/. Live at https://albatany-cards.vercel.app/api/music (Vercel
+project albatany-cards), which the README's music image points at.
 """
 import os
 import sys

@@ -11,7 +11,7 @@
 <br>
 
 <img src="assets/whoami-terminal.svg" alt="whoami: Aziz Albatany, Informatics student and Minecraft Developer into game dev, design, servers and ethical hacking" width="100%">
-<a href="https://www.last.fm/user/AceBreaker420"><img src="https://raw.githubusercontent.com/Albatany/Albatany/music-card/music.svg" alt="Last.fm: what AceBreaker420 is listening to" width="100%"></a>
+<a href="https://www.last.fm/user/AceBreaker420"><img src="https://albatany-cards.vercel.app/api/music" alt="Last.fm: what AceBreaker420 is listening to" width="100%"></a>
 
 ### Stack
 
