@@ -13,6 +13,7 @@ import base64
 import datetime as dt
 import html
 import json
+import os
 import re
 import sys
 import urllib.parse
@@ -212,6 +213,7 @@ def card(user=USER, now=None):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "music.svg"
     svg = card()
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(svg)
     print(f"wrote {out}: " + svg.split('<title id="t">', 1)[1].split("<", 1)[0])
