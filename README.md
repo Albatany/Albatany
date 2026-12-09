@@ -1,7 +1,6 @@
 ### Hello! Currently learning Computer Science
 
 <a href="https://codetime.dev"><img src="https://shields.jannchie.com/endpoint?style=flat&labelColor=2c2c2c&color=0071e3&url=https%3A%2F%2Fcodetime.dev%2Fv3%2Fusers%2Fshield%3Fuid%3D37442" alt="Total time coded on CodeTime"></a>
-<a href="https://wakatime.com/@21c8c29c-a092-4ed5-a7bc-3aba56b4a367"><img src="https://wakatime.com/badge/user/21c8c29c-a092-4ed5-a7bc-3aba56b4a367.svg?style=flat&labelColor=2c2c2c&color=0071e3" alt="Total time coded on WakaTime"></a>
 
 <details>
 <summary><b>Click to know more about me 👀</b></summary>
