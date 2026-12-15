@@ -1,7 +1,7 @@
 ### Hello! Currently learning Computer Science
 
 <a href="https://codetime.dev"><img src="https://shields.jannchie.com/endpoint?style=flat&labelColor=2c2c2c&color=0071e3&url=https%3A%2F%2Fcodetime.dev%2Fv3%2Fusers%2Fshield%3Fuid%3D37442" alt="Total time coded on CodeTime"></a>
-
+<a href="https://wakatime.com/@79d24f0c-4c64-4722-9aa5-b49dba6f4007"><img src="https://wakatime.com/badge/user/79d24f0c-4c64-4722-9aa5-b49dba6f4007.svg?style=flat&labelColor=2c2c2c&color=0071e3" alt="Total time coded on WakaTime"></a>
 <details>
 <summary><b>Click to know more about me 👀</b></summary>
 
@@ -10,9 +10,9 @@
 <br>
 
 <img src="assets/whoami-terminal.svg" alt="whoami: Aziz Albatany, Informatics student and Minecraft Developer into game dev, design, servers and ethical hacking" width="100%">
-<a href="https://www.last.fm/user/AceBreaker420"><img src="https://albatany-cards.vercel.app/api/music" alt="Last.fm: what AceBreaker420 is listening to" width="100%"></a>
-<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/github.svg" alt="GitHub stats and most used languages, drawn as a heartbeat" width="100%">
 <a href="https://profile.codersrank.io/user/albatany/"><img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/coderank.svg" alt="CodersRank: Aziz Albatany, top 1% worldwide, 1,230.7 score and top language badges" width="100%"></a>
+<img src="https://raw.githubusercontent.com/Albatany/Albatany/github-cards/github.svg" alt="GitHub stats and most used languages, drawn as a heartbeat" width="100%">
+<a href="https://www.last.fm/user/AceBreaker420"><img src="https://albatany-cards.vercel.app/api/music" alt="Last.fm: what AceBreaker420 is listening to" width="100%"></a>
 
 ### Stack
 
