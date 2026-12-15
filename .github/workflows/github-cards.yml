@@ -1,6 +1,7 @@
-# Redraws the GitHub stats card and the heartbeat "Most Used Languages" card
-# with fresh numbers and publishes them to the github-cards branch, which the
-# README reads from (github.svg holds both cards side by side).
+# Redraws the GitHub stats card, the heartbeat "Most Used Languages" card and
+# the CodersRank card with fresh numbers and publishes them to the github-cards
+# branch, which the README reads from (github.svg holds the first two cards side
+# by side).
 
 name: github cards
 
@@ -29,7 +30,7 @@ jobs:
       - name: test the renderers
         run: python3 -m unittest discover -s scripts
 
-      - name: render stats.svg, langs.svg and github.svg
+      - name: render stats.svg, langs.svg, github.svg and coderank.svg
         run: python3 scripts/github_cards.py dist
 
       - name: push the cards to the github-cards branch

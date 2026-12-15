@@ -1,9 +1,11 @@
-"""Write the profile's two GitHub cards with fresh numbers.
+"""Write the profile's GitHub and CodersRank cards with fresh numbers.
 
 - stats.svg: the github-stats-extended stats numbers, drawn as a macOS window (stats_card.py).
 - langs.svg: the same service's top languages, drawn as a heartbeat (langs_card.py).
 - github.svg: both of them side by side in one image, which the README shows
   full width under the Music card so the edges line up.
+- coderank.svg: the CodersRank score, rank and language badges, drawn as a
+  macOS window (coderank_card.py) and shown after the Stack table.
 
 The service reads GitHub with the owner's own sign-in, so private repositories
 count, but it caches each URL for about three days. Every request here carries
@@ -19,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import coderank_card
 import langs_card
 import stats_card
 
@@ -77,7 +80,8 @@ def main():
 
     stats = stats_card.parse(fresh("", user, STATS))
     langs = langs_card.parse(fresh("/top-langs", user, LANGS))
-    cards = {"stats.svg": stats_card.render(stats), "langs.svg": langs_card.render(langs)}
+    coderank, coderank_data = coderank_card.card()
+    cards = {"stats.svg": stats_card.render(stats), "langs.svg": langs_card.render(langs), "coderank.svg": coderank}
     cards["github.svg"] = combine(cards["stats.svg"], cards["langs.svg"])
 
     for name, svg in cards.items():
@@ -85,6 +89,8 @@ def main():
             f.write(svg)
     print(f"wrote {out}/stats.svg (" + ", ".join(f"{l} {v}" for _, l, v in stats["rows"]) + f", rank {stats['rank']})")
     print(f"wrote {out}/langs.svg: " + ", ".join(f'{l["name"]} {l["pct"]:.1f}%' for l in langs))
+    print(f"wrote {out}/coderank.svg: top {coderank_data['top']}%, {coderank_card.fmt_score(coderank_data['score'])}, " +
+          ", ".join(f"top {b['rank']} {b['language']} {b['country']}" for b in coderank_data["badges"]))
     print(f"wrote {out}/github.svg (both, side by side)")
 
 
